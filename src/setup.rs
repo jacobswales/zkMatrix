@@ -106,6 +106,85 @@ impl SRS {
 
     }
 
+    pub fn new_with_chosen_g(q: usize, g: G1Element) -> Self {
+        let s_hat = ZpElement::rand();
+        
+        // let g_hat = G1Element::generator().clone();
+        let g_hat = g.clone();
+        let h_hat = G2Element::generator().clone();
+
+        let s_vec: Vec<ZpElement> = std::iter::successors(
+            Some(s_hat), 
+            |&x| Some(x * s_hat)
+        ).take(q-1).collect();
+
+        let s_hat_pow_q = s_hat * (*s_vec.last().unwrap());
+
+        let s_prime_vec: Vec<ZpElement> = std::iter::successors(
+            Some(s_hat_pow_q), 
+            |&x| Some(x * s_hat_pow_q)
+        ).take(q-1).collect();
+
+        let s_hat_pow_q_squre = 
+            s_hat_pow_q * (*s_prime_vec.last().unwrap());
+        
+        let blind_base = s_hat_pow_q_squre * g_hat * h_hat;
+
+        let pool = ThreadPoolBuilder::new()
+            .num_threads(NUM_THREADS)
+            .build()
+            .unwrap();
+
+        let g_hat_vec = 
+            pool.install(|| {
+                s_vec.par_iter()
+                .map(|&x| x * g_hat)
+                .collect()
+                }
+            );
+
+        let g_hat_prime_vec = 
+            pool.install(|| {
+                s_prime_vec.par_iter()
+                .map(|&x| x * g_hat)
+                .collect()
+                }
+            );
+
+        let h_hat_vec = 
+            pool.install(|| {
+                s_prime_vec.par_iter()
+                .map(|&x| x * h_hat)
+                .collect()
+                }
+            );
+
+        let h_hat_prime_vec = 
+            pool.install(|| {
+                s_vec.iter()
+            .map(|&x| x * h_hat)
+                .collect()
+                }
+            );
+
+        let srs = Self {
+            q,
+            g_hat,
+            h_hat,
+            blind_base,
+            g_hat_vec,
+            h_hat_vec,
+            g_hat_prime_vec,
+            h_hat_prime_vec,
+        };
+
+        let log_q = (q as f64).log2() as usize;
+
+        srs.to_file(format!("srs_2e{:?}.srs", log_q), true).unwrap();
+
+        srs
+    }
+
 }
 
 
