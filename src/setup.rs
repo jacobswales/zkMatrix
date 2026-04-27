@@ -106,7 +106,7 @@ impl SRS {
 
     }
 
-    pub fn new_with_chosen_g(q: usize, g: G1Element) -> Self {
+    pub fn new_with_chosen_g_return_s_hat(q: usize, g: G1Element) -> (Self, ZpElement) {
         let s_hat = ZpElement::rand();
         
         // let g_hat = G1Element::generator().clone();
@@ -182,7 +182,7 @@ impl SRS {
 
         srs.to_file(format!("srs_2e{:?}.srs", log_q), true).unwrap();
 
-        srs
+        (srs, s_hat)
     }
 
 }
